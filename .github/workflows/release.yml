@@ -28,21 +28,21 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: ${{ github.repository_owner }}/xian-contracting
-          ref: 1534394452451267397286f8083b220dcfbb4717
+          ref: 9fcf261953493127b65ddf34339c046208bd93ee
           path: xian-contracting
 
       - name: Check out xian-linter
         uses: actions/checkout@v7
         with:
           repository: ${{ github.repository_owner }}/xian-linter
-          ref: 3f193379cf3c52ab2833222451cae1b804665cdb
+          ref: aaf5ef79c257c4ee27332dee4dd385f1fb00cd5a
           path: xian-linter
 
       - name: Check out xian-py
         uses: actions/checkout@v7
         with:
           repository: ${{ github.repository_owner }}/xian-py
-          ref: f1b4cbc0ac5efcad400aabf0e62b05cdbf14dc57
+          ref: 789d419751148782e507da3d5fdcfdc36f09b342
           path: xian-py
 
       - name: Set up Python 3.14
@@ -57,6 +57,12 @@ jobs:
 
       - name: Install uv
         uses: astral-sh/setup-uv@v7
+
+      - name: Audit pinned linter Rust dependencies
+        working-directory: xian-linter
+        run: |
+          cargo install cargo-audit --version 0.23.0 --locked
+          cargo audit --deny unsound --deny yanked
 
       - name: Audit locked Python dependencies
         run: uvx --from uv==0.13.10 uv audit --frozen
