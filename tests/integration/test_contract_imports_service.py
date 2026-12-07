@@ -8,7 +8,7 @@ import sqlalchemy as sa
 from reflex.model import ModelRegistry
 from sqlmodel import Session, select
 
-from contracting_hub.models import Contract
+from contracting_hub.models import Contract, ContractVersion
 from contracting_hub.services import (
     ContractImportError,
     ContractImportErrorCode,
@@ -176,6 +176,44 @@ def test_import_contract_bundle_manifest_creates_package_release_artifacts(
     assert snapshot.artifacts[1].manifest_metadata["deployment_note"] == (
         "Router is optional in this fixture."
     )
+
+
+def test_import_preserves_exact_utf8_source_bytes(tmp_path: Path) -> None:
+    engine = _build_engine()
+    manifest_path = _write_single_contract_manifest_fixture(tmp_path)
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    entry = manifest["contracts"][0]
+    source_path = tmp_path / entry["path"]
+    source_code = source_path.read_text(encoding="utf-8").replace("\n", "\r\n")
+    source_path.write_bytes(source_code.encode("utf-8"))
+
+    with Session(engine) as session:
+        with pytest.raises(ContractImportError) as error:
+            import_contract_bundle_manifest(session=session, manifest_path=manifest_path)
+        assert error.value.code == ContractImportErrorCode.SOURCE_HASH_MISMATCH
+
+        expected_hash = build_source_hash(source_code)
+        entry["sha256"] = expected_hash.upper()
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        import_contract_bundle_manifest(session=session, manifest_path=manifest_path)
+
+        version = session.exec(select(ContractVersion)).one()
+        assert version.source_code == source_code
+        assert version.source_hash_sha256 == expected_hash
+
+
+@pytest.mark.parametrize("schema_version", [True, 1.0])
+def test_import_requires_integer_schema_version(tmp_path: Path, schema_version: object) -> None:
+    manifest_path = _write_single_contract_manifest_fixture(tmp_path)
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["schema_version"] = schema_version
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    with Session(_build_engine()) as session, pytest.raises(ContractImportError) as error:
+        import_contract_bundle_manifest(session=session, manifest_path=manifest_path)
+
+    assert error.value.code == ContractImportErrorCode.INVALID_MANIFEST
+    assert error.value.field == "schema_version"
 
 
 def test_import_single_contract_manifest_uses_package_identity(

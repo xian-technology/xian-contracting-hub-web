@@ -336,7 +336,8 @@ def load_contract_bundle_manifest(manifest_path: str | Path) -> BundleManifest:
             field="schema",
             details={"expected_schema": BUNDLE_MANIFEST_SCHEMA},
         )
-    if payload.get("schema_version") != BUNDLE_MANIFEST_SCHEMA_VERSION:
+    schema_version = payload.get("schema_version")
+    if type(schema_version) is not int or schema_version != BUNDLE_MANIFEST_SCHEMA_VERSION:
         raise ContractImportError(
             ContractImportErrorCode.INVALID_MANIFEST,
             "Unsupported manifest schema version.",
@@ -455,7 +456,7 @@ def _load_manifest_contract(
         )
 
     try:
-        source_code = source_file.read_text(encoding="utf-8")
+        source_code = source_file.read_bytes().decode("utf-8")
     except (OSError, UnicodeDecodeError) as error:
         raise ContractImportError(
             ContractImportErrorCode.INVALID_CONTRACT_ENTRY,
@@ -470,7 +471,7 @@ def _load_manifest_contract(
         field=f"contracts[{index}].sha256",
         code=ContractImportErrorCode.INVALID_CONTRACT_ENTRY,
     )
-    if actual_hash != expected_hash:
+    if actual_hash != expected_hash.lower():
         raise ContractImportError(
             ContractImportErrorCode.SOURCE_HASH_MISMATCH,
             f"Source hash mismatch for {contract_name}.",
