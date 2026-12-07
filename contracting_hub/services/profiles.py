@@ -229,11 +229,19 @@ def normalize_profile_url(value: str | None, *, field: str) -> str | None:
     if normalized_value is None:
         return None
 
-    parsed_url = urlparse(normalized_value)
-    if parsed_url.scheme.lower() not in ALLOWED_PROFILE_URL_SCHEMES or not parsed_url.netloc:
+    try:
+        parsed_url = urlparse(normalized_value)
+        _ = parsed_url.port  # urllib validates the port only when it is accessed.
+    except ValueError:
+        parsed_url = None
+    if (
+        parsed_url is None
+        or parsed_url.scheme not in ALLOWED_PROFILE_URL_SCHEMES
+        or not parsed_url.hostname
+    ):
         raise ProfileServiceError(
             ProfileServiceErrorCode.INVALID_URL,
-            "URL must start with http:// or https:// and include a hostname.",
+            "Enter an HTTP or HTTPS URL with a hostname and a valid port if specified.",
             field=field,
             details={"value": normalized_value},
         )
