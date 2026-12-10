@@ -28,7 +28,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: ${{ github.repository_owner }}/xian-linter
-          ref: aaf5ef79c257c4ee27332dee4dd385f1fb00cd5a
+          ref: 83569f95dd6c2ddaa7eea0a495597146ea5a012e
           path: xian-linter
 
       - name: Checkout xian-py
